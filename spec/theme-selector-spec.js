@@ -15,14 +15,12 @@ describe("theme-selector", () => {
     await lumine.packages.activatePackage("one-theme");
     await lumine.packages.activatePackage("aura-theme");
     await lumine.packages.activatePackage("vscode-theme");
-    await lumine.packages.activatePackage("settings-view");
     const pack = await lumine.packages.activatePackage(packageRoot);
     selector = pack.mainModule.getSelector();
   });
 
   afterEach(async () => {
     await lumine.packages.deactivatePackage("theme-selector");
-    await lumine.packages.deactivatePackage("settings-view");
     await lumine.packages.deactivatePackage("vscode-theme");
     await lumine.packages.deactivatePackage("aura-theme");
     await lumine.packages.deactivatePackage("one-theme");
@@ -101,9 +99,9 @@ describe("theme-selector", () => {
     ).toEqual([
       "theme-selector:use-selected-theme-pack",
       "theme-selector:preview",
-      "settings-view:use-system-mode",
-      "settings-view:use-light-mode",
-      "settings-view:use-dark-mode",
+      "theme-selector:use-system-mode",
+      "theme-selector:use-light-mode",
+      "theme-selector:use-dark-mode",
     ]);
 
     const primary = byCommand.get("theme-selector:use-selected-theme-pack");
@@ -115,32 +113,49 @@ describe("theme-selector", () => {
     expect(preview.keystrokes).toEqual(["shift-enter"]);
     expect(preview.context).toBe("item");
 
-    expect(byCommand.get("settings-view:use-system-mode").keystrokes).toEqual([
+    expect(byCommand.get("theme-selector:use-system-mode").keystrokes).toEqual([
       `${primaryModifier}-1`,
     ]);
-    expect(byCommand.get("settings-view:use-light-mode").keystrokes).toEqual([
+    expect(byCommand.get("theme-selector:use-light-mode").keystrokes).toEqual([
       `${primaryModifier}-2`,
     ]);
-    expect(byCommand.get("settings-view:use-dark-mode").keystrokes).toEqual([
+    expect(byCommand.get("theme-selector:use-dark-mode").keystrokes).toEqual([
       `${primaryModifier}-3`,
     ]);
-    expect(byCommand.get("settings-view:use-system-mode").context).toBe("dialog");
+    expect(byCommand.get("theme-selector:use-system-mode").context).toBe("dialog");
   });
 
-  it("keeps only appearance-mode actions when no pack is selected", async () => {
+  it("offers appearance-mode actions without Settings View or a selected pack", async () => {
+    expect(lumine.packages.isPackageActive("settings-view")).toBe(false);
     await selector.show();
-    await selector.selectList.setItems([]);
+    const model = selector.selectList;
+    await model.setItems([]);
 
     expect(
-      selector.selectList
+      model
         .getAvailableActions()
         .map((action) => action.command)
         .filter((command) => command !== "select-list:toggle-keep-open"),
     ).toEqual([
-      "settings-view:use-system-mode",
-      "settings-view:use-light-mode",
-      "settings-view:use-dark-mode",
+      "theme-selector:use-system-mode",
+      "theme-selector:use-light-mode",
+      "theme-selector:use-dark-mode",
     ]);
+
+    const light = "theme-selector:use-light-mode";
+    const dark = "theme-selector:use-dark-mode";
+    expect(await model.getActionAvailability(light)).toEqual(
+      jasmine.objectContaining({
+        status: "disabled",
+        reason: "The light appearance mode is already selected.",
+      }),
+    );
+    expect((await model.runAction(dark)).status).toBe("success");
+    expect(lumine.config.get("theme.mode")).toBe("dark");
+    expect(selector.selectListHost.isVisible()).toBe(true);
+    expect(model.getInfoMessage()).toContain("Mode: Dark");
+    expect((await model.getActionAvailability(light)).status).toBe("available");
+    expect((await model.getActionAvailability(dark)).status).toBe("disabled");
   });
 
   it("keeps the previewed pack when confirmed", async () => {
@@ -212,12 +227,14 @@ describe("theme-selector", () => {
     });
   }
 
-  it("keeps the selected mode when cancelled", async () => {
+  it("keeps the selected mode while restoring a previewed pack on cancellation", async () => {
     await selector.show();
     const aura = lumine.themes.getThemePacks().find(({ name }) => name === "Aura");
 
     await selector.selectList.selectItem(aura);
-    await lumine.commands.dispatch(selector.selectList.getElement(), "settings-view:use-dark-mode");
+    await selector.selectList.runAction("theme-selector:preview");
+    expect(lumine.config.get("theme.dark")).toEqual(["aura-night-ui", "aura-night-syntax"]);
+    await selector.selectList.runAction("theme-selector:use-dark-mode");
 
     selector.selectListHost.cancel();
     expect(lumine.config.get("theme.mode")).toBe("dark");
@@ -225,36 +242,49 @@ describe("theme-selector", () => {
     expect(lumine.config.get("theme.dark")).toEqual(["one-night-ui", "one-night-syntax"]);
   });
 
-  it("selects system, light, and dark modes with shared settings commands", async () => {
+  it("switches modes with the query editor shortcuts and consumes the current mode's shortcut", async () => {
     await selector.show();
+    const target = selector.selectList.getQueryEditor().getElement();
+    const matchedCommands = [];
+    const subscription = lumine.keymaps.onDidMatchBinding(({ binding }) => {
+      matchedCommands.push(binding.command);
+    });
 
-    // Resolved against the query editor, which is where focus is and where
-    // the package's keymap points.
-    const commandFor = (keystrokes) =>
-      lumine.keymaps.findKeyBindings({
-        keystrokes,
-        target: selector.selectList.getQueryEditor().element,
-      })[0]?.command;
-    expect(commandFor(`${primaryModifier}-1`)).toBe("settings-view:use-system-mode");
-    expect(commandFor(`${primaryModifier}-2`)).toBe("settings-view:use-light-mode");
-    expect(commandFor(`${primaryModifier}-3`)).toBe("settings-view:use-dark-mode");
+    try {
+      const steps = [
+        ["2", "light"],
+        ["3", "dark"],
+        ["2", "light"],
+        ["1", "system"],
+      ];
+      for (const [digit, mode] of steps) {
+        const event = new KeyboardEvent("keydown", {
+          key: digit,
+          code: `Digit${digit}`,
+          ctrlKey: primaryModifier === "ctrl",
+          metaKey: primaryModifier === "cmd",
+          bubbles: true,
+          cancelable: true,
+        });
+        Object.defineProperty(event, "target", { value: target });
+        lumine.keymaps.handleKeyboardEvent(event);
+        expect(lumine.config.get("theme.mode")).toBe(mode);
+      }
+      expect(matchedCommands).toEqual(steps.map(([, mode]) => `theme-selector:use-${mode}-mode`));
+    } finally {
+      subscription.dispose();
+    }
+  });
 
-    await lumine.commands.dispatch(selector.selectList.getElement(), "settings-view:use-dark-mode");
-    expect(lumine.config.get("theme.mode")).toBe("dark");
+  it("scopes the appearance-mode commands to the selector and disposes them on deactivation", async () => {
+    await selector.show();
+    const panel = selector.selectListHost.getPanel().getElement();
+    const command = "theme-selector:use-dark-mode";
+    expect(lumine.commands.canDispatch(lumine.workspace.getElement(), command)).toBe(false);
+    expect(lumine.commands.canDispatch(panel, command)).toBe(true);
 
-    await lumine.commands.dispatch(
-      selector.selectList.getElement(),
-      "settings-view:use-light-mode",
-    );
-    expect(lumine.config.get("theme.mode")).toBe("light");
+    await lumine.packages.deactivatePackage("theme-selector");
 
-    await lumine.commands.dispatch(
-      selector.selectList.getElement(),
-      "settings-view:use-system-mode",
-    );
-    expect(lumine.config.get("theme.mode")).toBe("system");
-
-    selector.selectListHost.cancel();
-    expect(lumine.config.get("theme.mode")).toBe("system");
+    expect(lumine.commands.canDispatch(panel, command)).toBe(false);
   });
 });

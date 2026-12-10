@@ -21,12 +21,13 @@ Commands available in `lumine-workspace`:
 
 - `theme-selector:toggle`: opens or closes the theme selector.
 
-Appearance mode actions reuse Settings View's `settings-view:use-system-mode`, `settings-view:use-light-mode`, and `settings-view:use-dark-mode` commands. In the selector, `Ctrl+1`, `Ctrl+2`, and `Ctrl+3` switch between system, light, and dark modes.
-
 Commands available in `.theme-selector`:
 
 - `theme-selector:use-selected-theme-pack`: applies the selected pack, keeps it, and closes the selector,
-- `theme-selector:preview`: applies the selected pack without closing the selector.
+- `theme-selector:preview`: applies the selected pack without closing the selector,
+- `theme-selector:use-system-mode`: follows the operating system's appearance,
+- `theme-selector:use-light-mode`: switches to light mode,
+- `theme-selector:use-dark-mode`: switches to dark mode.
 
 ## Usage
 
