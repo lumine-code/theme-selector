@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("theme previews in editor windows", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("one-theme");
     await lumine.packages.activatePackage("aura-theme");
     await lumine.packages.activatePackage("theme-selector");
@@ -21,11 +22,11 @@ describe("theme previews in editor windows", () => {
     const main = lumine.packages.getActivePackage("theme-selector").mainModule;
     const local = main.getSelector(workspace.getMainWindow());
     const remote = main.getSelector(extra);
-    expect(local.selectListHost.isVisible()).toBe(true);
-    expect(remote.selectList.getElement().ownerDocument).toBe(extra.getDocument());
+    assert.equal(local.selectListHost.isVisible(), true);
+    assert.equal(remote.selectList.getElement().ownerDocument, extra.getDocument());
     await local.selectList.setQuery("local");
     await remote.selectList.setQuery("remote");
-    expect(local.selectList.getQuery()).toBe("local");
+    assert.equal(local.selectList.getQuery(), "local");
     const packs = lumine.themes.getThemePacks();
     local.preview(packs.find((pack) => pack.name === "One"));
     remote.preview(packs.find((pack) => pack.name === "Aura"));
@@ -33,7 +34,7 @@ describe("theme previews in editor windows", () => {
     const light = [...lumine.config.get("theme.light")];
     const dark = [...lumine.config.get("theme.dark")];
     remote.cancel();
-    expect(lumine.config.get("theme.light")).toEqual(light);
-    expect(lumine.config.get("theme.dark")).toEqual(dark);
+    assert.deepEqual(lumine.config.get("theme.light"), light);
+    assert.deepEqual(lumine.config.get("theme.dark"), dark);
   });
 });

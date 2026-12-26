@@ -1,13 +1,15 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
-const packageRoot = path.resolve(__dirname, "..");
+const packageRoot = path.resolve(__dirname, "../..");
 
 describe("theme-selector", () => {
   const primaryModifier = process.platform === "darwin" ? "cmd" : "ctrl";
   let selector;
 
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     lumine.config.set("theme.mode", "light");
     lumine.config.set("theme.light", ["one-day-ui", "one-day-syntax"]);
     lumine.config.set("theme.dark", ["one-night-ui", "one-night-syntax"]);
@@ -29,25 +31,25 @@ describe("theme-selector", () => {
   it("lists registered packs and marks the configured pack as active", async () => {
     await selector.show();
 
-    expect(selector.selectList.getItems().map(({ name }) => name)).toEqual([
-      "One",
-      "Aura",
-      "VS Code Modern",
-    ]);
+    assert.deepEqual(
+      selector.selectList.getItems().map(({ name }) => name),
+      ["One", "Aura", "VS Code Modern"],
+    );
     const activeItem = selector.selectList.getElement().querySelector("li.active");
-    expect(activeItem.textContent).toContain("One");
+    assert.ok(activeItem.textContent.includes("One"));
     const status = activeItem.querySelector(".primary-line > .theme-pack-status.icon.icon-check");
     const title = activeItem.querySelector(".primary-line > .theme-pack-title");
-    expect(status).not.toBeNull();
-    expect(title.textContent).toBe("One");
-    expect(status.offsetTop).toBe(title.offsetTop);
-    expect(getComputedStyle(status).visibility).toBe("visible");
-    expect(activeItem.querySelector(".secondary-line.no-icon")).not.toBeNull();
-    expect(
+    assert.notEqual(status, null);
+    assert.equal(title.textContent, "One");
+    assert.equal(status.offsetTop, title.offsetTop);
+    assert.equal(getComputedStyle(status).visibility, "visible");
+    assert.notEqual(activeItem.querySelector(".secondary-line.no-icon"), null);
+    assert.equal(
       getComputedStyle(
         selector.selectList.getElement().querySelector("li:not(.active) .theme-pack-status"),
       ).visibility,
-    ).toBe("hidden");
+      "hidden",
+    );
   });
 
   it("leaves the theme alone while navigating", async () => {
@@ -58,8 +60,8 @@ describe("theme-selector", () => {
 
     // Moving the selection is not a decision; the window keeps the theme it
     // had until the pack is previewed or confirmed.
-    expect(lumine.config.get("theme.light")).toEqual(["one-day-ui", "one-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["one-night-ui", "one-night-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.light"), ["one-day-ui", "one-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["one-night-ui", "one-night-syntax"]);
   });
 
   it("previews the selected pack on demand and restores config when cancelled", async () => {
@@ -68,12 +70,12 @@ describe("theme-selector", () => {
 
     await selector.selectList.selectItem(aura);
     await lumine.commands.dispatch(selector.selectList.getElement(), "theme-selector:preview");
-    expect(lumine.config.get("theme.light")).toEqual(["aura-day-ui", "aura-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["aura-night-ui", "aura-night-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.light"), ["aura-day-ui", "aura-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["aura-night-ui", "aura-night-syntax"]);
 
     selector.selectListHost.cancel();
-    expect(lumine.config.get("theme.light")).toEqual(["one-day-ui", "one-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["one-night-ui", "one-night-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.light"), ["one-day-ui", "one-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["one-night-ui", "one-night-syntax"]);
   });
 
   it("moves the tick onto the previewed pack", async () => {
@@ -84,8 +86,8 @@ describe("theme-selector", () => {
     await lumine.commands.dispatch(selector.selectList.getElement(), "theme-selector:preview");
     await selector.selectList.refresh();
 
-    expect(selector.selectList.getElement().querySelector("li.active").textContent).toContain(
-      "Aura",
+    assert.ok(
+      selector.selectList.getElement().querySelector("li.active").textContent.includes("Aura"),
     );
   });
 
@@ -94,68 +96,72 @@ describe("theme-selector", () => {
 
     const actions = selector.selectList.getAvailableActions();
     const byCommand = new Map(actions.map((action) => [action.command, action]));
-    expect(
+    assert.deepEqual(
       [...byCommand.keys()].filter((command) => command !== "select-list:toggle-keep-open"),
-    ).toEqual([
-      "theme-selector:use-selected-theme-pack",
-      "theme-selector:preview",
-      "theme-selector:use-system-mode",
-      "theme-selector:use-light-mode",
-      "theme-selector:use-dark-mode",
-    ]);
+      [
+        "theme-selector:use-selected-theme-pack",
+        "theme-selector:preview",
+        "theme-selector:use-system-mode",
+        "theme-selector:use-light-mode",
+        "theme-selector:use-dark-mode",
+      ],
+    );
 
     const primary = byCommand.get("theme-selector:use-selected-theme-pack");
-    expect(primary.description).toBe("Apply and keep the selected theme pack.");
-    expect(primary.primary).toBe(true);
+    assert.equal(primary.description, "Apply and keep the selected theme pack.");
+    assert.equal(primary.primary, true);
 
     const preview = byCommand.get("theme-selector:preview");
-    expect(preview.name).toBe("Preview");
-    expect(preview.keystrokes).toEqual(["shift-enter"]);
-    expect(preview.context).toBe("item");
+    assert.equal(preview.name, "Preview");
+    assert.deepEqual(preview.keystrokes, ["shift-enter"]);
+    assert.equal(preview.context, "item");
 
-    expect(byCommand.get("theme-selector:use-system-mode").keystrokes).toEqual([
+    assert.deepEqual(byCommand.get("theme-selector:use-system-mode").keystrokes, [
       `${primaryModifier}-1`,
     ]);
-    expect(byCommand.get("theme-selector:use-light-mode").keystrokes).toEqual([
+    assert.deepEqual(byCommand.get("theme-selector:use-light-mode").keystrokes, [
       `${primaryModifier}-2`,
     ]);
-    expect(byCommand.get("theme-selector:use-dark-mode").keystrokes).toEqual([
+    assert.deepEqual(byCommand.get("theme-selector:use-dark-mode").keystrokes, [
       `${primaryModifier}-3`,
     ]);
-    expect(byCommand.get("theme-selector:use-system-mode").context).toBe("dialog");
+    assert.equal(byCommand.get("theme-selector:use-system-mode").context, "dialog");
   });
 
   it("offers appearance-mode actions without Settings View or a selected pack", async () => {
-    expect(lumine.packages.isPackageActive("settings-view")).toBe(false);
+    assert.equal(lumine.packages.isPackageActive("settings-view"), false);
     await selector.show();
     const model = selector.selectList;
     await model.setItems([]);
 
-    expect(
+    assert.deepEqual(
       model
         .getAvailableActions()
         .map((action) => action.command)
         .filter((command) => command !== "select-list:toggle-keep-open"),
-    ).toEqual([
-      "theme-selector:use-system-mode",
-      "theme-selector:use-light-mode",
-      "theme-selector:use-dark-mode",
-    ]);
+      [
+        "theme-selector:use-system-mode",
+        "theme-selector:use-light-mode",
+        "theme-selector:use-dark-mode",
+      ],
+    );
 
     const light = "theme-selector:use-light-mode";
     const dark = "theme-selector:use-dark-mode";
-    expect(await model.getActionAvailability(light)).toEqual(
-      jasmine.objectContaining({
+    const { status, reason } = await model.getActionAvailability(light);
+    assert.deepEqual(
+      { status, reason },
+      {
         status: "disabled",
         reason: "The light appearance mode is already selected.",
-      }),
+      },
     );
-    expect((await model.runAction(dark)).status).toBe("success");
-    expect(lumine.config.get("theme.mode")).toBe("dark");
-    expect(selector.selectListHost.isVisible()).toBe(true);
-    expect(model.getInfoMessage()).toContain("Mode: Dark");
-    expect((await model.getActionAvailability(light)).status).toBe("available");
-    expect((await model.getActionAvailability(dark)).status).toBe("disabled");
+    assert.equal((await model.runAction(dark)).status, "success");
+    assert.equal(lumine.config.get("theme.mode"), "dark");
+    assert.equal(selector.selectListHost.isVisible(), true);
+    assert.ok(model.getInfoMessage().includes("Mode: Dark"));
+    assert.equal((await model.getActionAvailability(light)).status, "available");
+    assert.equal((await model.getActionAvailability(dark)).status, "disabled");
   });
 
   it("keeps the previewed pack when confirmed", async () => {
@@ -165,9 +171,9 @@ describe("theme-selector", () => {
     await selector.selectList.selectItem(vscode);
     await selector.selectList.confirmSelection();
 
-    expect(lumine.config.get("theme.light")).toEqual(["vscode-day-ui", "vscode-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["vscode-night-ui", "vscode-night-syntax"]);
-    expect(selector.selectListHost.isVisible()).toBe(false);
+    assert.deepEqual(lumine.config.get("theme.light"), ["vscode-day-ui", "vscode-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["vscode-night-ui", "vscode-night-syntax"]);
+    assert.equal(selector.selectListHost.isVisible(), false);
   });
 
   it("restores the latest committed pack after further previews in keep-open mode", async () => {
@@ -178,16 +184,16 @@ describe("theme-selector", () => {
     for (const name of ["Aura", "VS Code Modern"]) {
       await model.selectItem(packs.find((pack) => pack.name === name));
       await model.confirmSelection();
-      expect(selector.selectListHost.isVisible()).toBe(true);
-      expect(model.getElement().querySelector("li.active").textContent).toContain(name);
+      assert.equal(selector.selectListHost.isVisible(), true);
+      assert.ok(model.getElement().querySelector("li.active").textContent.includes(name));
     }
 
     await model.selectItem(packs.find((pack) => pack.name === "One"));
     await model.runAction("theme-selector:preview");
-    expect(lumine.config.get("theme.light")).toEqual(["one-day-ui", "one-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.light"), ["one-day-ui", "one-day-syntax"]);
     selector.selectListHost.cancel();
-    expect(lumine.config.get("theme.light")).toEqual(["vscode-day-ui", "vscode-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["vscode-night-ui", "vscode-night-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.light"), ["vscode-day-ui", "vscode-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["vscode-night-ui", "vscode-night-syntax"]);
   });
 
   for (const back of ["breadcrumb", "shift-escape"]) {
@@ -203,24 +209,25 @@ describe("theme-selector", () => {
         await model.confirmSelection();
         await model.selectItem(packs.find((pack) => pack.name === "VS Code Modern"));
         await model.runAction("theme-selector:preview");
-        expect(lumine.config.get("theme.light")).toEqual(["vscode-day-ui", "vscode-day-syntax"]);
+        assert.deepEqual(lumine.config.get("theme.light"), ["vscode-day-ui", "vscode-day-syntax"]);
 
         if (back === "breadcrumb") {
-          expect(lumine.workspace.popModal()).toBe(true);
+          assert.equal(lumine.workspace.popModal(), true);
         } else {
           const target = model.getQueryEditor().getElement();
-          expect(
+          assert.equal(
             lumine.keymaps.findKeyBindings({ keystrokes: "shift-escape", target })[0].command,
-          ).toBe("modal:go-back");
+            "modal:go-back",
+          );
           await lumine.commands.dispatch(target, "modal:go-back");
         }
 
-        expect(parent.isVisible()).toBe(true);
-        expect(selector.selectListHost.isVisible()).toBe(false);
-        expect(lumine.config.get("theme.light")).toEqual(["aura-day-ui", "aura-day-syntax"]);
-        expect(lumine.config.get("theme.dark")).toEqual(["aura-night-ui", "aura-night-syntax"]);
+        assert.equal(parent.isVisible(), true);
+        assert.equal(selector.selectListHost.isVisible(), false);
+        assert.deepEqual(lumine.config.get("theme.light"), ["aura-day-ui", "aura-day-syntax"]);
+        assert.deepEqual(lumine.config.get("theme.dark"), ["aura-night-ui", "aura-night-syntax"]);
         selector.selectListHost.cancel();
-        expect(lumine.config.get("theme.light")).toEqual(["aura-day-ui", "aura-day-syntax"]);
+        assert.deepEqual(lumine.config.get("theme.light"), ["aura-day-ui", "aura-day-syntax"]);
       } finally {
         await parent.destroy();
       }
@@ -233,13 +240,13 @@ describe("theme-selector", () => {
 
     await selector.selectList.selectItem(aura);
     await selector.selectList.runAction("theme-selector:preview");
-    expect(lumine.config.get("theme.dark")).toEqual(["aura-night-ui", "aura-night-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["aura-night-ui", "aura-night-syntax"]);
     await selector.selectList.runAction("theme-selector:use-dark-mode");
 
     selector.selectListHost.cancel();
-    expect(lumine.config.get("theme.mode")).toBe("dark");
-    expect(lumine.config.get("theme.light")).toEqual(["one-day-ui", "one-day-syntax"]);
-    expect(lumine.config.get("theme.dark")).toEqual(["one-night-ui", "one-night-syntax"]);
+    assert.equal(lumine.config.get("theme.mode"), "dark");
+    assert.deepEqual(lumine.config.get("theme.light"), ["one-day-ui", "one-day-syntax"]);
+    assert.deepEqual(lumine.config.get("theme.dark"), ["one-night-ui", "one-night-syntax"]);
   });
 
   it("switches modes with the query editor shortcuts and consumes the current mode's shortcut", async () => {
@@ -268,9 +275,12 @@ describe("theme-selector", () => {
         });
         Object.defineProperty(event, "target", { value: target });
         lumine.keymaps.handleKeyboardEvent(event);
-        expect(lumine.config.get("theme.mode")).toBe(mode);
+        assert.equal(lumine.config.get("theme.mode"), mode);
       }
-      expect(matchedCommands).toEqual(steps.map(([, mode]) => `theme-selector:use-${mode}-mode`));
+      assert.deepEqual(
+        matchedCommands,
+        steps.map(([, mode]) => `theme-selector:use-${mode}-mode`),
+      );
     } finally {
       subscription.dispose();
     }
@@ -280,11 +290,11 @@ describe("theme-selector", () => {
     await selector.show();
     const panel = selector.selectListHost.getPanel().getElement();
     const command = "theme-selector:use-dark-mode";
-    expect(lumine.commands.canDispatch(lumine.workspace.getElement(), command)).toBe(false);
-    expect(lumine.commands.canDispatch(panel, command)).toBe(true);
+    assert.equal(lumine.commands.canDispatch(lumine.workspace.getElement(), command), false);
+    assert.equal(lumine.commands.canDispatch(panel, command), true);
 
     await lumine.packages.deactivatePackage("theme-selector");
 
-    expect(lumine.commands.canDispatch(panel, command)).toBe(false);
+    assert.equal(lumine.commands.canDispatch(panel, command), false);
   });
 });
