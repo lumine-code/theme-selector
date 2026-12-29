@@ -91,6 +91,30 @@ describe("theme-selector", () => {
     );
   });
 
+  it("retains a theme chosen elsewhere between two previews", async () => {
+    await selector.show();
+    const packs = lumine.themes.getThemePacks();
+    const aura = packs.find(({ name }) => name === "Aura");
+    const other = packs.find(({ name }) => name === "VS Code Modern");
+    selector.preview(aura);
+    lumine.themes.setThemePack(other);
+    selector.preview(aura);
+    selector.cancel();
+    assert.deepEqual(lumine.config.get("theme.light"), other.light);
+    assert.deepEqual(lumine.config.get("theme.dark"), other.dark);
+  });
+
+  it("does not redraw the list a second time for an unchanged preview", async (t) => {
+    await selector.show();
+    const aura = lumine.themes.getThemePacks().find(({ name }) => name === "Aura");
+    selector.preview(aura);
+    const redraw = t.mock.method(selector.selectList, "refresh");
+    selector.preview(aura);
+    assert.equal(redraw.mock.callCount(), 0);
+    selector.cancel();
+    assert.deepEqual(lumine.config.get("theme.light"), ["one-day-ui", "one-day-syntax"]);
+  });
+
   it("offers the primary, preview, and appearance-mode actions with their keybindings", async () => {
     await selector.show();
 
